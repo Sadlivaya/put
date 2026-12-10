@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ec">
+<meta name="robots" content="noindex">
+<title>Путь — практика на каждый день</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="view" class="view" aria-live="polite"></main>
+<nav class="tabs" aria-label="Разделы">
+  <button data-tab="today" class="tab on"><span class="ti">◐</span>Сегодня</button>
+  <button data-tab="paths" class="tab"><span class="ti">↗</span>Пути</button>
+  <button data-tab="progress" class="tab"><span class="ti">▤</span>Прогресс</button>
+  <button data-tab="guide" class="tab"><span class="ti">?</span>Как</button>
+</nav>
+<div id="timer" class="timer" hidden></div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="figures.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script src="views.js"></script>
+</body>
+</html>
