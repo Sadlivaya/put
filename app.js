@@ -59,8 +59,11 @@
   }
   function newDraft(type) {
     const lg = lastGym();
-    return { d: today(), type, s: lg && lg.s === '1' ? '2' : '1', st: lg && lg.st === 'A' ? 'B' : 'A', done: {}, w: {}, extra: [], t0: Date.now() };
+    return { d: today(), type, s: lg && lg.s === '1' ? '2' : '1', st: lg && lg.st === 'A' ? 'B' : 'A', done: {}, w: {}, extra: [], t0: null };
   }
+  // время занятия: от первой отметки до последней
+  const touch = dr => { if (dr) { if (!dr.t0) dr.t0 = Date.now(); dr.t1 = Date.now(); } };
+  const weakLabel = () => S.settings.weak === 'left' ? 'левая' : S.settings.weak === 'right' ? 'правая' : '';
   function draft() {
     if (!S.draft || S.draft.d !== today()) { S.draft = newDraft(suggestType()); save(); }
     return S.draft;
@@ -85,7 +88,7 @@
     return `<div class="card ${done ? 'done' : ''}" data-k="${key}">
       <div class="pose" data-act="open">
         ${Figures.svg(it.fig)}
-        <div><div class="nm">${esc(it.name)}</div><div class="ds">${esc(doseText(it.dose))}</div>${it.badge ? `<span class="badge">${esc(it.badge)}</span>` : ''}</div>
+        <div><div class="nm">${esc(it.name)}</div><div class="ds">${esc(doseText(it.dose))}${it.weakExtra && weakLabel() && it.dose && it.dose.sides === 2 ? ' · ' + weakLabel() + ' +1' : ''}</div>${it.badge ? `<span class="badge">${esc(it.badge)}</span>` : ''}</div>
         <div class="acts"><button class="ck ${done ? 'on' : ''}" data-act="check" data-k="${key}" aria-label="Сделано">${done ? '✓' : ''}</button>${timer}</div>
       </div>
       <div class="cues"><ul>${(it.cues || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>${it.why ? `<p class="why">Зачем: ${esc(it.why)}</p>` : ''}</div>
@@ -182,11 +185,17 @@
   const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
   function startTimer(key) {
     const it = itemByKey(key); if (!it || !it.dose || !it.dose.hold) return;
-    const d = it.dose, seq = [], sides = d.sides === 2 ? ['правая', 'левая'] : [''];
-    for (let s = 1; s <= (d.sets || 1); s++) sides.forEach((sd, j) => {
+    const d = it.dose, seq = [], wl = weakLabel();
+    const sides = d.sides === 2 ? (S.settings.weak === 'left' ? ['левая', 'правая'] : ['правая', 'левая']) : [''];
+    for (let s = 1; s <= (d.sets || 1); s++) sides.forEach(sd => {
       seq.push({ ph: 'prep', sec: seq.length ? 8 : 5, s, sd });
       seq.push({ ph: 'hold', sec: d.hold, s, sd });
     });
+    if (d.sides === 2 && wl && it.weakExtra) {
+      seq.push({ ph: 'prep', sec: 8, s: d.sets || 1, sd: wl + ' · ещё раз' });
+      seq.push({ ph: 'hold', sec: d.hold, s: d.sets || 1, sd: wl + ' · ещё раз' });
+    }
+    touch(draft()); save();
     T = { key, it, seq, i: 0, left: seq[0].sec, paused: false, tick: null, sets: d.sets || 1 };
     if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w => wake = w).catch(() => { });
     beep(660, 60, .05);
@@ -215,7 +224,7 @@
   }
   function finishTimer(ok) {
     clearInterval(T.tick);
-    if (ok) { const dr = draft(); dr.done[T.key] = true; save(); toast('Готово — отмечено'); }
+    if (ok) { const dr = draft(); dr.done[T.key] = true; touch(dr); save(); toast('Готово — отмечено'); }
     T = null; $('#timer').hidden = true; $('#timer').innerHTML = '';
     if (wake) { wake.release().catch(() => { }); wake = null; }
     render();
@@ -245,8 +254,10 @@
   }
 
   function finish() {
-    const dr = draft(), mins = Math.round((Date.now() - (dr.t0 || Date.now())) / 60000);
-    const sk = stretchKey(dr), guess = mins >= 5 && mins <= 180 ? mins : SESSIONS[sk].min + (dr.type === 'gym' ? 45 : 0);
+    const dr = draft(), sk = stretchKey(dr);
+    const nominal = SESSIONS[sk].min + (dr.type === 'gym' ? 60 : 0);
+    const mins = dr.t0 ? Math.round(((dr.t1 || Date.now()) - dr.t0) / 60000) + 3 : 0;
+    const guess = mins >= 5 && mins <= nominal * 2.5 ? mins : nominal;
     sheet(`<h3>Записать занятие</h3><div class="form" style="margin-top:12px">
       <label>Минут<input id="fMin" inputmode="numeric" value="${guess}"></label>
       <label style="grid-template-columns:1fr">Заметка (по желанию)<input id="fNote" placeholder="например: левая сторона тянет сильнее"></label></div>
@@ -255,7 +266,7 @@
   function saveLog() {
     const dr = draft(), sk = stretchKey(dr);
     const items = sessionItems(sk).map((it, i) => ({ n: it.name.toLowerCase(), ok: !!dr.done[`${sk}:${i}`] }));
-    const e = { d: dr.d, type: dr.type, s: dr.type === 'gym' ? dr.s : null, st: dr.type === 'gym' ? dr.st : null, min: toNum($('#fMin').value), note: $('#fNote').value.trim(), w: dr.type === 'gym' ? dr.w : {}, plank: !!dr.done['P:0'], items, steps: { ...S.paths } };
+    const e = { d: dr.d, type: dr.type, s: dr.type === 'gym' ? dr.s : null, st: dr.type === 'gym' ? dr.st : null, min: toNum($('#fMin').value), note: $('#fNote').value.trim(), w: dr.type === 'gym' ? dr.w : {}, plank: !!dr.done['P:0'], items, done: { ...dr.done }, extra: dr.extra || [], steps: { ...S.paths } };
     S.log = S.log.filter(x => x.d !== e.d); S.log.push(e); S.log.sort((a, b) => a.d < b.d ? -1 : 1);
     S.draft = null; save(); sheet(); render(false);
     toast(weekCount() >= 5 ? 'Неделя выполнена ✓' : `Записано · неделя ${weekCount()} из 5`);
@@ -270,28 +281,28 @@
       case 'type': draft().type = b.dataset.t; save(); render(); break;
       case 'swapS': dr.s = dr.s === '1' ? '2' : '1'; dr.extra = []; save(); render(); break;
       case 'swapA': dr.st = dr.st === 'A' ? 'B' : 'A'; save(); render(); break;
-      case 'check': dr.done[b.dataset.k] = !dr.done[b.dataset.k]; save(); render(); ev.stopPropagation(); break;
+      case 'check': dr.done[b.dataset.k] = !dr.done[b.dataset.k]; touch(dr); save(); render(); ev.stopPropagation(); break;
       case 'open': if (!ev.target.closest('.acts')) b.closest('.card').classList.toggle('open'); break;
       case 'timer': ev.stopPropagation(); startTimer(b.dataset.k); break;
       case 'tpause': T.paused = !T.paused; drawTimer(); break;
       case 'tskip': T.left = 1; step(); break;
       case 'tclose': finishTimer(false); break;
-      case 'set': { const w = W(b.dataset.m); w.sets = w.sets || [0, 0, 0]; w.sets[+b.dataset.i] = w.sets[+b.dataset.i] ? 0 : 1; if (w.w == null) { const l = lastW(b.dataset.m); if (l) w.w = l.w; } save(); render(); break; }
-      case 'feel': { const w = W(b.dataset.m); w.feel = w.feel === b.dataset.f ? null : b.dataset.f; save(); render(); break; }
-      case 'winc': case 'wdec': { const w = W(b.dataset.m), l = lastW(b.dataset.m); const base = w.w ?? (l ? l.w : 0); w.w = Math.max(0, Math.round((base + (a === 'winc' ? 2.5 : -2.5)) * 10) / 10); save(); render(); break; }
+      case 'set': { touch(dr); const w = W(b.dataset.m); w.sets = w.sets || [0, 0, 0]; w.sets[+b.dataset.i] = w.sets[+b.dataset.i] ? 0 : 1; if (w.w == null) { const l = lastW(b.dataset.m); if (l) w.w = l.w; } save(); render(); break; }
+      case 'feel': { touch(dr); const w = W(b.dataset.m); w.feel = w.feel === b.dataset.f ? null : b.dataset.f; save(); render(); break; }
+      case 'winc': case 'wdec': { touch(dr); const w = W(b.dataset.m), l = lastW(b.dataset.m); const base = w.w ?? (l ? l.w : 0); w.w = Math.max(0, Math.round((base + (a === 'winc' ? 2.5 : -2.5)) * 10) / 10); save(); render(); break; }
       case 'skip': { const w = W(b.dataset.m); w.skip = !w.skip; save(); render(); break; }
       case 'finish': finish(); break;
       case 'saveLog': saveLog(); break;
       case 'sheetClose': sheet(); break;
       case 'copy': copyText(summary(S.log.find(e => e.d === b.dataset.d))); break;
-      case 'undo': { const e = S.log.find(x => x.d === b.dataset.d); S.log = S.log.filter(x => x !== e); S.draft = { d: e.d, type: e.type, s: e.s || '1', st: e.st || 'A', done: {}, w: e.w || {}, extra: [], t0: Date.now() }; save(); render(); break; }
+      case 'undo': { const e = S.log.find(x => x.d === b.dataset.d); S.log = S.log.filter(x => x !== e); S.draft = { d: e.d, type: e.type, s: e.s || '1', st: e.st || 'A', done: { ...(e.done || {}) }, w: e.w || {}, extra: e.extra || [], t0: null }; save(); render(); break; }
       case 'goto': tab = b.dataset.to; render(false); if (b.dataset.sec) setTimeout(() => { const el = document.getElementById('sec-' + b.dataset.sec); el && el.scrollIntoView({ behavior: 'smooth' }); }, 50); break;
       default: window.V && window.V.act(a, b, ev);
     }
   });
   document.addEventListener('input', ev => {
     const m = ev.target.dataset.w; if (!m) return;
-    const dr = draft(); dr.w[m] = dr.w[m] || {}; dr.w[m].w = toNum(ev.target.value); save();
+    const dr = draft(); dr.w[m] = dr.w[m] || {}; dr.w[m].w = toNum(ev.target.value); touch(dr); save();
   });
   document.addEventListener('change', ev => {
     if (ev.target.dataset.act === 'addEx' && ev.target.value) { draft().extra.push(ev.target.value); save(); render(); }

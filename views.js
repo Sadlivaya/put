@@ -146,7 +146,9 @@
       <h2>Цели с картинок</h2><ul class="plain small">
         <li><b>1</b> — стойки на предплечьях, скорпионы, тигр</li><li><b>2</b> — стойки и прогиб у косяка</li><li><b>3</b> — мост на одной ноге</li>
         <li><b>4</b> — нога за головой из наклона</li><li><b>5</b> — ящерица и голубь</li><li><b>6</b> — шпагат</li><li><b>7</b> — король голубей по шагам</li></ul>
-      <h2>Данные</h2><p class="small">Всё хранится только в этом браузере на телефоне — никуда не отправляется. Раз в месяц стоит сохранять копию.</p>
+      <h2>Слабая сторона</h2><p class="small">Таймер начинает с неё, а в полушпагате и шпагате добавляет на неё ещё один подход.</p>
+      <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['left', 'левая'], ['right', 'правая'], ['', 'одинаково']].map(([v, l]) => `<button class="${(S().settings.weak || '') === v ? 'on' : ''}" data-act="weak" data-v="${v}">${l}</button>`).join('')}</div>
+      <h2>Данные</h2><p class="small">Всё хранится только в этом браузере на телефоне — никуда не отправляется. Чтобы показать занятие, нажми «Скопировать для журнала» и перешли текст. Раз в месяц стоит сохранять копию.</p>
       <button class="btn ghost" data-act="export">Скачать копию</button>
       <label class="btn ghost file" style="display:grid;place-items:center">Загрузить копию<input type="file" accept="application/json,.json" data-import></label>
       <button class="btn ghost" data-act="link">Ссылка для переноса на другое устройство</button>
@@ -172,6 +174,7 @@
       case 'pathDown': A.sheet(`<h3>Шаг назад — это нормально</h3><p class="small">Если больно или поясница щемит, ступень ниже быстрее вернёт вперёд.</p><button class="btn" data-act="pathGo" data-p="${b.dataset.p}" data-dir="-1">Вернуться на ступень</button><button class="btn ghost" data-act="sheetClose">Отмена</button>`); break;
       case 'pathGo': { const p = b.dataset.p, from = s.paths[p] || 0, to = Math.max(0, Math.min(PATHS[p].steps.length - 1, from + +b.dataset.dir)); s.paths[p] = to; s.pathHist.push({ d: A.today(), p, from, to }); A.save(); A.sheet(); A.render(); A.toast(to > from ? 'Новая ступень ✓' : 'Ступень ниже'); break; }
       case 'form': form(b.dataset.f); break;
+      case 'weak': s.settings.weak = b.dataset.v; A.save(); A.render(); A.toast(b.dataset.v ? 'Слабая сторона: ' + b.textContent : 'Стороны поровну'); break;
       case 'saveForm': {
         const v = {}; document.querySelectorAll('[data-ff]').forEach(i => { const n = A.toNum(i.value); if (n != null) v[i.dataset.ff] = n; });
         if (!Object.keys(v).length) { A.sheet(); break; }
