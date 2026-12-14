@@ -153,7 +153,8 @@
       <label class="btn ghost file" style="display:grid;place-items:center">Загрузить копию<input type="file" accept="application/json,.json" data-import></label>
       <button class="btn ghost" data-act="link">Ссылка для переноса на другое устройство</button>
       <button class="link" data-act="reset" style="margin-top:14px">Стереть всё</button>
-      <h2>На главный экран</h2><p class="small">Chrome: ⋮ → «Добавить на главный экран». Откроется как приложение и будет работать без интернета.</p>`;
+      <h2>На главный экран</h2><p class="small">Chrome: ⋮ → «Добавить на главный экран». Откроется как приложение и будет работать без интернета.</p>
+      <p class="tiny muted" style="margin-top:24px">Версия сайта: ${A.fmtD(A.VERSION)}. С интернетом обновляется сама.</p>`;
   }
 
   // ---------- формы и действия ----------

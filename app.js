@@ -328,7 +328,20 @@
     history.replaceState(null, '', location.pathname + location.search);
   }
 
-  window.App = { S: () => S, setS: x => { S = x; save(); }, save, render, toast, sheet, copyText, esc, today, addDays, diff, fmtD, fmtLong, num, toNum, weekStart, weekCount, doseText, b64enc, DEF, COUNTED, setTab: t => { tab = t; render(false); } };
+  // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
+  const VERSION = '2026-12-14';
+  function checkUpdate() {
+    fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      if (!j || !j.v || j.v === VERSION || T) return;
+      if (sessionStorage.getItem('put.reloaded') === j.v) return;
+      sessionStorage.setItem('put.reloaded', j.v);
+      location.reload();
+    }).catch(() => { });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+  setTimeout(checkUpdate, 1500);
+
+  window.App = { VERSION, S: () => S, setS: x => { S = x; save(); }, save, render, toast, sheet, copyText, esc, today, addDays, diff, fmtD, fmtLong, num, toNum, weekStart, weekCount, doseText, b64enc, DEF, COUNTED, setTab: t => { tab = t; render(false); } };
 
   load(); importHash();
   document.addEventListener('DOMContentLoaded', () => render(false));
