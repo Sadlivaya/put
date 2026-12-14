@@ -22,7 +22,7 @@ window.C = (function () {
   };
 
   const MACHINES = {
-    legpress: { name: 'Жим ногами', en: 'Leg Press' },
+    legpress: { name: 'Жим ногами', en: 'Leg Press', note: 'вес — сумма двух сторон' },
     latpull: { name: 'Тяга верхнего блока', en: 'Lat Pulldown' },
     chest: { name: 'Жим от груди', en: 'Chest Press', note: 'вес — сумма двух сторон' },
     legext: { name: 'Разгибание ног', en: 'Leg Extension' },
