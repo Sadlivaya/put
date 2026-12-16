@@ -163,6 +163,14 @@
       lines.push(`${SESSIONS[sk].title}: ${items.filter(x => x.ok).length}/${items.length} — ${items.map(x => x.ok ? x.n : `~~${x.n}~~`).join(', ')}`);
     }
     if (e.note) lines.push(`Заметка: ${e.note}`);
+    const rec = (list, fields, title) => {
+      const r = list.find(x => x.d === e.d); if (!r) return;
+      lines.push(`${title}: ` + fields.filter(f => r.v[f.id] != null).map(f => `${f.name.toLowerCase()} ${num(r.v[f.id])} ${f.unit.split(/[ ,]/)[0]}`).join(' · '));
+    };
+    rec(S.tests, window.C.TESTS, 'Тест');
+    rec(S.body, window.C.BODY, 'Замеры');
+    const steps = S.pathHist.filter(h => h.d === e.d);
+    if (steps.length) lines.push('Ступени: ' + steps.map(h => `${PATHS[h.p].title} ${h.from + 1} → ${h.to + 1}`).join(' · '));
     return lines.join('\n');
   }
   function doneView(e) {
@@ -329,7 +337,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-15';
+  const VERSION = '2026-12-16';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;
