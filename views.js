@@ -161,7 +161,7 @@
   function form(kind) {
     const fields = kind === 'tests' ? TESTS : BODY;
     A.sheet(`<h3>${kind === 'tests' ? 'Тест гибкости' : 'Замеры'} · ${A.fmtD(A.today())}</h3><p class="small muted">Пустые поля можно пропустить.</p>
-      <div class="form">${fields.map(f => `<label>${esc(f.name)}<small>${esc(f.unit)}</small><input inputmode="decimal" data-ff="${f.id}"></label>`).join('')}</div>
+      <div class="form">${fields.map(f => `<label><span>${esc(f.name)}<small>${esc(f.unit)}</small></span><input inputmode="decimal" data-ff="${f.id}"></label>`).join('')}</div>
       <button class="btn" data-act="saveForm" data-f="${kind}">Сохранить</button><button class="btn ghost" data-act="sheetClose">Отмена</button>`);
   }
   function download(name, text) {

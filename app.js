@@ -111,10 +111,32 @@
     </div>`;
   }
 
+  // ---------- замер внутри растяжки ----------
+  function testFields(sk) {
+    const group = (window.C.TEST_GROUPS || {})[sk] || [];
+    if (!group.length) return [];
+    const t = today();
+    if (!S.tests.length) return group;
+    const last = S.tests[S.tests.length - 1];
+    if (diff(last.d, t) >= 28) return group;
+    if (diff(last.d, t) > 10) return [];
+    const merged = Object.assign({}, ...S.tests.filter(x => diff(x.d, last.d) <= 10).map(x => x.v));
+    const todayRec = S.tests.find(x => x.d === t);
+    return group.filter(f => merged[f] == null || (todayRec && todayRec.v[f] != null));
+  }
+  function testCard(fields) {
+    const todayRec = S.tests.find(x => x.d === today());
+    const F = window.C.TESTS.filter(f => fields.includes(f.id));
+    const saved = todayRec && F.every(f => todayRec.v[f.id] != null);
+    const isStart = !S.tests.length || diff(S.tests[0].d, today()) <= 10;
+    return `<div class="card" style="padding:14px"><h3>Замер · ${isStart ? 'старт-тест' : 'раз в месяц'}</h3>
+      <p class="small muted">Пока тело тёплое — пара минут. Пустое можно пропустить.</p>
+      <div class="form" style="margin-top:8px">${F.map(f => `<label><span>${esc(f.name)}<small>${esc(f.unit)}</small></span><input inputmode="decimal" data-tf="${f.id}" value="${todayRec && todayRec.v[f.id] != null ? esc(String(todayRec.v[f.id]).replace('.', ',')) : ''}"></label>`).join('')}</div>
+      <button class="btn ${saved ? 'ghost' : ''}" data-act="saveTest">${saved ? 'Записано ✓ — обновить' : 'Записать замер'}</button></div>`;
+  }
+
   function banners() {
-    const out = [], t = today();
-    if (!S.tests.length) out.push(['◎', 'Старт-тест', 'После силовой: шпагат, мост, рыбка, бабочка — 10 минут. Покажет, с какой ступени начинать.', 'tests']);
-    else if (diff(S.tests[S.tests.length - 1].d, t) >= 28) out.push(['◎', 'Пора повторить тест', 'Прошло 4 недели — сравним с прошлым разом.', 'tests']);
+    const out = [];
     window.V && window.V.dueShots().forEach(g => out.push(['▣', g.title, g.due, 'shots']));
     return out.slice(0, 2).map(b => `<button class="banner acc" data-act="goto" data-to="progress" data-sec="${b[3]}" style="width:100%;text-align:left"><span class="ic">${b[0]}</span><span><b>${esc(b[1])}</b>${esc(b[2])}</span></button>`).join('');
   }
@@ -143,7 +165,8 @@
     }
     const sk = stretchKey(dr), ses = SESSIONS[sk];
     html += `<section class="block"><div class="bh"><h2>${ses.title}</h2>${dr.type === 'gym' ? `<button class="swap" data-act="swapA">сменить на ${dr.st === 'A' ? 'Б' : 'А'}</button>` : ''}</div><p class="meta">${ses.sub} · ${ses.min} мин · ${ses.depth}</p>
-      ${sessionItems(sk).map((it, i) => poseCard(it, `${sk}:${i}`, dr.done[`${sk}:${i}`])).join('')}</section>`;
+      ${sessionItems(sk).map((it, i) => poseCard(it, `${sk}:${i}`, dr.done[`${sk}:${i}`])).join('')}
+      ${testFields(sk).length ? testCard(testFields(sk)) : ''}</section>`;
     const total = (dr.type === 'gym' ? 2 : 0) + ses.items.length, cnt = Object.values(dr.done).filter(Boolean).length;
     html += `<button class="btn" data-act="finish">Завершить · ${Math.min(cnt, total)} из ${total}</button>
       <p class="tiny muted" style="text-align:center;margin-top:8px">Тянет в мышце — норм. Боль в суставе, прострел, щемит поясница — стоп и ступень ниже.</p>`;
@@ -177,7 +200,8 @@
     return `<div class="donebox"><h2 style="margin-top:0">Сделано ✓</h2><p class="muted">${esc(TYPE_NAME[e.type])}${e.min ? ' · ' + e.min + ' мин' : ''}. До цели недели: ${Math.max(0, 5 - weekCount())}.</p>
       <pre class="small" style="white-space:pre-wrap;font-family:var(--sans);margin:10px 0 0">${esc(summary(e))}</pre>
       <button class="btn" data-act="copy" data-d="${e.d}">Скопировать для журнала</button>
-      <button class="btn ghost" data-act="undo" data-d="${e.d}">Вернуть в работу</button></div>`;
+      <button class="btn ghost" data-act="undo" data-d="${e.d}">Вернуть в работу</button></div>
+      ${(() => { const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : null; const f = sk ? testFields(sk) : []; return f.length ? testCard(f) : ''; })()}`;
   }
 
   // ---------- таймер ----------
@@ -300,6 +324,12 @@
       case 'winc': case 'wdec': { touch(dr); const w = W(b.dataset.m), l = lastW(b.dataset.m); const base = w.w ?? (l ? l.w : 0); w.w = Math.max(0, Math.round((base + (a === 'winc' ? 2.5 : -2.5)) * 10) / 10); save(); render(); break; }
       case 'skip': { const w = W(b.dataset.m); w.skip = !w.skip; save(); render(); break; }
       case 'finish': finish(); break;
+      case 'saveTest': {
+        const v = {}; document.querySelectorAll('[data-tf]').forEach(i => { const n = toNum(i.value); if (n != null) v[i.dataset.tf] = n; });
+        if (!Object.keys(v).length) { toast('Пусто — нечего записать'); break; }
+        const t = today(), ex = S.tests.find(x => x.d === t); if (ex) Object.assign(ex.v, v); else S.tests.push({ d: t, v });
+        S.tests.sort((a, b) => a.d < b.d ? -1 : 1); save(); render(); toast('Замер записан'); break;
+      }
       case 'saveLog': saveLog(); break;
       case 'sheetClose': sheet(); break;
       case 'copy': copyText(summary(S.log.find(e => e.d === b.dataset.d))); break;
@@ -337,7 +367,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-17';
+  const VERSION = '2026-12-18';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;
