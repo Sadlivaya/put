@@ -74,11 +74,13 @@
     for (let i = S.log.length - 1; i >= 0; i--) { const w = S.log[i].w && S.log[i].w[mid]; if (w && w.w != null) return { ...w, d: S.log[i].d }; }
     return null;
   }
-  function hintW(last) {
+  const stepOf = mid => (S.settings.step && S.settings.step[mid]) || 2.5;
+  function hintW(last, mid) {
     if (!last) return '';
-    const full = (last.sets || []).filter(Boolean).length >= 3;
-    if (full && last.feel === 'легко') return ` → можно <b>${num(last.w + 2.5)}</b>`;
+    const step = stepOf(mid), reps = last.reps || 15, full = (last.sets || []).filter(Boolean).length >= 3;
     if (last.feel === 'тяжело') return ' → держать вес';
+    if (full && reps < 15) return ' → добавляй повторы до 15';
+    if (full && last.feel === 'легко') return ` → можно <b>${num(last.w + step)}</b>${step / Math.max(last.w, 1) >= 0.2 ? ', сначала по 10–12 повторов' : ''}`;
     return '';
   }
 
@@ -98,16 +100,18 @@
     const m = MACHINES[mid], cur = dr.w[mid] || {}, last = lastW(mid);
     const val = cur.w ?? (last ? last.w : '');
     const sets = cur.sets || [0, 0, 0];
+    const reps = cur.reps ?? (last && last.reps) ?? 15;
     const ln = last ? (last.sets || []).filter(Boolean).length : 0;
-    const lastTxt = last ? `прошлый раз ${fmtD(last.d)}: ${num(last.w)} кг${ln ? ' · ' + ln + '×15' : ''}${last.feel ? ' · ' + last.feel : ''}${hintW(last)}` : 'первый раз — записать стартовый вес';
+    const lastTxt = last ? `прошлый раз ${fmtD(last.d)}: ${num(last.w)} кг${ln ? ' · ' + ln + '×' + (last.reps || 15) : ''}${last.feel ? ' · ' + last.feel : ''}${hintW(last, mid)}` : 'первый раз — записать стартовый вес';
     return `<div class="card ex ${cur.skip ? 'off' : ''}" data-m="${mid}">
-      <div class="top"><span class="nm">${esc(m.name)}</span><span class="sp"></span><button class="link" data-act="skip" data-m="${mid}">${cur.skip ? 'вернуть' : 'пропустить'}</button></div>
+      <div class="top"><span class="nm">${esc(m.name)}</span><span class="sp"></span><button class="chip" data-act="step" data-m="${mid}" aria-label="Шаг веса">шаг ${num(stepOf(mid))}</button><button class="link" data-act="skip" data-m="${mid}">${cur.skip ? 'вернуть' : 'пропустить'}</button></div>
       <div class="last"><span class="en">${esc(m.en)}</span> · ${lastTxt}${m.note ? ' · ' + esc(m.note) : ''}</div>
       <div class="ctl">
         <div class="wt"><button data-act="wdec" data-m="${mid}" aria-label="Меньше">−</button><input inputmode="decimal" data-w="${mid}" value="${esc(val === '' ? '' : String(val).replace('.', ','))}" placeholder="вес" aria-label="Вес"><span>кг</span><button data-act="winc" data-m="${mid}" aria-label="Больше">+</button></div>
-        <div class="sets">${sets.map((v, i) => `<button class="set ${v ? 'on' : ''}" data-act="set" data-m="${mid}" data-i="${i}" aria-label="Подход ${i + 1}">15</button>`).join('')}</div>
+        <div class="sets">${sets.map((v, i) => `<button class="set ${v ? 'on' : ''}" data-act="set" data-m="${mid}" data-i="${i}" aria-label="Подход ${i + 1}">${reps}</button>`).join('')}</div>
       </div>
       <div class="feel">${['легко', 'норм', 'тяжело'].map(f => `<button class="${cur.feel === f ? 'on' : ''}" data-act="feel" data-m="${mid}" data-f="${f}">${f}</button>`).join('')}</div>
+      <div class="reprow"><span>Повторов в подходе</span><div class="wt rp"><button data-act="rdec" data-m="${mid}" aria-label="Меньше повторов">−</button><span class="rv">${reps}</span><button data-act="rinc" data-m="${mid}" aria-label="Больше повторов">+</button></div></div>
     </div>`;
   }
 
@@ -177,7 +181,7 @@
     const lines = [`**${fmtD(e.d)} · ${TYPE_NAME[e.type]}** — ${e.min || '?'} мин`];
     if (e.type === 'gym') {
       const ws = Object.entries(e.w || {}).filter(([, v]) => !v.skip && (v.w != null || (v.sets || []).some(Boolean)));
-      lines.push(`${STRENGTH[e.s].title}: ` + (ws.map(([m, v]) => { const n = (v.sets || []).filter(Boolean).length; return `${MACHINES[m].name} ${num(v.w)} кг${n ? ' ' + n + '×15' : ''}${v.feel ? ' (' + v.feel + ')' : ''}`; }).join(' · ') || '—'));
+      lines.push(`${STRENGTH[e.s].title}: ` + (ws.map(([m, v]) => { const n = (v.sets || []).filter(Boolean).length; return `${MACHINES[m].name} ${num(v.w)} кг${n ? ' ' + n + '×' + (v.reps || 15) : ''}${v.feel ? ' (' + v.feel + ')' : ''}`; }).join(' · ') || '—'));
     }
     if (e.plank) lines.push('Планка + вакуум ✓');
     const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : 'M';
@@ -321,7 +325,9 @@
       case 'tclose': finishTimer(false); break;
       case 'set': { touch(dr); const w = W(b.dataset.m); w.sets = w.sets || [0, 0, 0]; w.sets[+b.dataset.i] = w.sets[+b.dataset.i] ? 0 : 1; if (w.w == null) { const l = lastW(b.dataset.m); if (l) w.w = l.w; } save(); render(); break; }
       case 'feel': { touch(dr); const w = W(b.dataset.m); w.feel = w.feel === b.dataset.f ? null : b.dataset.f; save(); render(); break; }
-      case 'winc': case 'wdec': { touch(dr); const w = W(b.dataset.m), l = lastW(b.dataset.m); const base = w.w ?? (l ? l.w : 0); w.w = Math.max(0, Math.round((base + (a === 'winc' ? 2.5 : -2.5)) * 10) / 10); save(); render(); break; }
+      case 'winc': case 'wdec': { touch(dr); const w = W(b.dataset.m), l = lastW(b.dataset.m), st = stepOf(b.dataset.m); const base = w.w ?? (l ? l.w : 0); w.w = Math.max(0, Math.round((base + (a === 'winc' ? st : -st)) * 100) / 100); save(); render(); break; }
+      case 'rinc': case 'rdec': { touch(dr); const w = W(b.dataset.m), l = lastW(b.dataset.m); const base = w.reps ?? (l && l.reps) ?? 15; w.reps = Math.min(30, Math.max(1, base + (a === 'rinc' ? 1 : -1))); save(); render(); break; }
+      case 'step': { const steps = [2.5, 5, 1, 1.25], cur = stepOf(b.dataset.m); S.settings.step = S.settings.step || {}; S.settings.step[b.dataset.m] = steps[(steps.indexOf(cur) + 1) % steps.length]; save(); render(); toast(`${MACHINES[b.dataset.m].name}: шаг ${num(S.settings.step[b.dataset.m])} кг`); break; }
       case 'skip': { const w = W(b.dataset.m); w.skip = !w.skip; save(); render(); break; }
       case 'finish': finish(); break;
       case 'saveTest': {
@@ -367,7 +373,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-18';
+  const VERSION = '2026-12-18.2';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;

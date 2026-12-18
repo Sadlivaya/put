@@ -89,6 +89,11 @@ p{margin:6px 0}
 .feel button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .add{width:100%;border:1.5px dashed var(--line);background:transparent;border-radius:var(--r);min-height:48px;color:var(--muted);margin-top:4px}
 .ex.off{opacity:.5}
+.feel{align-items:center;flex-wrap:wrap}
+.reprow{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:14px;color:var(--muted)}
+.rp .rv{min-width:58px;text-align:center;font-weight:650;font-size:16px;color:var(--ink);padding:0}
+.rp .rv small{font-weight:400;font-size:12px;color:var(--muted)}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:13px;min-height:32px;color:var(--muted);margin-right:6px;white-space:nowrap}
 
 /* кнопки */
 .btn{display:block;width:100%;min-height:52px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:650;font-size:17px;margin-top:18px}
