@@ -134,7 +134,7 @@
     const saved = todayRec && F.every(f => todayRec.v[f.id] != null);
     const isStart = !S.tests.length || diff(S.tests[0].d, today()) <= 10;
     return `<div class="card" style="padding:14px"><h3>Замер · ${isStart ? 'старт-тест' : 'раз в месяц'}</h3>
-      <p class="small muted">Пока тело тёплое — пара минут. Пустое можно пропустить.</p>
+      <p class="small muted">Пока тело тёплое — пара минут. Пустое можно пропустить. Мерить рулеткой; нет её — положить рядом телефон как линейку (~15 см). Фото — зум 1×, не 0,5×.</p>
       <div class="form" style="margin-top:8px">${F.map(f => `<label><span>${esc(f.name)}<small>${esc(f.unit)}</small></span><input inputmode="decimal" data-tf="${f.id}" value="${todayRec && todayRec.v[f.id] != null ? esc(String(todayRec.v[f.id]).replace('.', ',')) : ''}"></label>`).join('')}</div>
       <button class="btn ${saved ? 'ghost' : ''}" data-act="saveTest">${saved ? 'Записано ✓ — обновить' : 'Записать замер'}</button></div>`;
   }
@@ -373,7 +373,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-18.2';
+  const VERSION = '2026-12-20';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;
