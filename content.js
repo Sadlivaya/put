@@ -155,8 +155,10 @@ window.C = (function () {
     ['Нога за головой стоя', '3+ года, не гарантировано'],
   ];
 
-  // Замер прямо в растяжке: что мерить после какой сессии
-  const TEST_GROUPS = { A: ['bridge', 'rybka', 'plank'], B: ['split_r', 'split_l', 'butter_r', 'butter_l', 'fold'], D: ['berezka'] };
+  // Замер прямо в упражнении: какое поле теста мерить в какой карточке
+  const TEST_AT = { most: ['bridge'], rybka: ['rybka'], shpagat: ['split_r', 'split_l'], babochka: ['butter_r', 'butter_l'], fold: ['fold'], berezka: ['berezka'], plank: ['plank'] };
+  const SHORT = { split_r: 'правая', split_l: 'левая', bridge: 'ладони–пятки', rybka: 'стопы–голова', butter_r: 'правое', butter_l: 'левое', fold: 'пальцы–пол', plank: 'секунд', lstand: 'секунд', berezka: 'секунд' };
+  TESTS.forEach(t => { t.short = SHORT[t.id] || t.name; });
 
-  return { EX, MACHINES, STRENGTH, PATHS, PATH_ORDER, SESSIONS, TESTS, TEST_GROUPS, BODY, SHOTS, TIMELINE };
+  return { EX, MACHINES, STRENGTH, PATHS, PATH_ORDER, SESSIONS, TESTS, TEST_AT, BODY, SHOTS, TIMELINE };
 })();

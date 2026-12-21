@@ -93,6 +93,7 @@
         <div><div class="nm">${esc(it.name)}</div><div class="ds">${esc(doseText(it.dose))}${it.weakExtra && weakLabel() && it.dose && it.dose.sides === 2 ? ' · ' + weakLabel() + ' +1' : ''}</div>${it.badge ? `<span class="badge">${esc(it.badge)}</span>` : ''}</div>
         <div class="acts"><button class="ck ${done ? 'on' : ''}" data-act="check" data-k="${key}" aria-label="Сделано">${done ? '✓' : ''}</button>${timer}</div>
       </div>
+      ${(() => { const tf = testDue(TEST_AT()[it.id] || []); return tf.length ? inlineTest(tf) : ''; })()}
       <div class="cues"><ul>${(it.cues || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>${it.why ? `<p class="why">Зачем: ${esc(it.why)}</p>` : ''}</div>
     </div>`;
   }
@@ -116,9 +117,9 @@
   }
 
   // ---------- замер внутри растяжки ----------
-  function testFields(sk) {
-    const group = (window.C.TEST_GROUPS || {})[sk] || [];
-    if (!group.length) return [];
+  // какие поля теста сейчас нужны: старт, раз в 28 дней, и недостающие в течение 10 дней после замера
+  function testDue(group) {
+    if (!group || !group.length) return [];
     const t = today();
     if (!S.tests.length) return group;
     const last = S.tests[S.tests.length - 1];
@@ -127,6 +128,18 @@
     const merged = Object.assign({}, ...S.tests.filter(x => diff(x.d, last.d) <= 10).map(x => x.v));
     const todayRec = S.tests.find(x => x.d === t);
     return group.filter(f => merged[f] == null || (todayRec && todayRec.v[f] != null));
+  }
+  const TEST_AT = () => window.C.TEST_AT || {};
+  function testFields(sk, gym) {
+    const ids = SESSIONS[sk].items.map(i => i.ex || i.path).concat(gym ? ['plank'] : []);
+    return testDue([].concat(...ids.map(id => TEST_AT()[id] || [])));
+  }
+  function inlineTest(fields) {
+    const todayRec = S.tests.find(x => x.d === today());
+    const F = window.C.TESTS.filter(f => fields.includes(f.id));
+    const done = todayRec && F.every(f => todayRec.v[f.id] != null);
+    return `<div class="tin"><b>Замер</b>${F.map(f => `<label>${esc(f.short)}<input inputmode="decimal" data-tf="${f.id}" value="${todayRec && todayRec.v[f.id] != null ? esc(String(todayRec.v[f.id]).replace('.', ',')) : ''}" aria-label="${esc(f.name)}"></label>`).join('')}
+      <button class="btn sm ${done ? 'ghost' : ''}" data-act="saveTest">${done ? '✓' : 'записать'}</button><div class="tu">${esc(F[0].unit)} · раз в месяц</div></div>`;
   }
   function testCard(fields) {
     const todayRec = S.tests.find(x => x.d === today());
@@ -164,13 +177,12 @@
       html += `<section class="block"><div class="bh"><h2>${tpl.title}</h2><button class="swap" data-act="swapS">сменить на ${dr.s === '1' ? '2' : '1'}</button></div><p class="meta">тренажёры · 3 × 15 · лёгкий вес</p>
         ${list.map(m => exRow(m, dr)).join('')}
         ${free.length ? `<select class="add" data-act="addEx" aria-label="Добавить упражнение"><option value="">+ добавить упражнение</option>${free.map(m => `<option value="${m}">${esc(MACHINES[m].name)}</option>`).join('')}</select>` : ''}
-        ${poseCard({ name: 'Планка + вакуум', fig: 'plank', dose: { hold: 45, sets: 1 }, cues: ['Планка на предплечьях — до 60 с', 'Вакуум — как обычно'] }, 'P:0', dr.done['P:0'])}
+        ${poseCard({ id: 'plank', name: 'Планка + вакуум', fig: 'plank', dose: { hold: 45, sets: 1 }, cues: ['Планка на предплечьях — до 60 с', 'Вакуум — как обычно'] }, 'P:0', dr.done['P:0'])}
         <p class="tiny muted">Все подходы по 15 легко → в следующий раз +2,5. Тяжело → держать вес.</p></section>`;
     }
     const sk = stretchKey(dr), ses = SESSIONS[sk];
     html += `<section class="block"><div class="bh"><h2>${ses.title}</h2>${dr.type === 'gym' ? `<button class="swap" data-act="swapA">сменить на ${dr.st === 'A' ? 'Б' : 'А'}</button>` : ''}</div><p class="meta">${ses.sub} · ${ses.min} мин · ${ses.depth}</p>
-      ${sessionItems(sk).map((it, i) => poseCard(it, `${sk}:${i}`, dr.done[`${sk}:${i}`])).join('')}
-      ${testFields(sk).length ? testCard(testFields(sk)) : ''}</section>`;
+      ${sessionItems(sk).map((it, i) => poseCard(it, `${sk}:${i}`, dr.done[`${sk}:${i}`])).join('')}</section>`;
     const total = (dr.type === 'gym' ? 2 : 0) + ses.items.length, cnt = Object.values(dr.done).filter(Boolean).length;
     html += `<button class="btn" data-act="finish">Завершить · ${Math.min(cnt, total)} из ${total}</button>
       <p class="tiny muted" style="text-align:center;margin-top:8px">Тянет в мышце — норм. Боль в суставе, прострел, щемит поясница — стоп и ступень ниже.</p>`;
@@ -205,7 +217,7 @@
       <pre class="small" style="white-space:pre-wrap;font-family:var(--sans);margin:10px 0 0">${esc(summary(e))}</pre>
       <button class="btn" data-act="copy" data-d="${e.d}">Скопировать для журнала</button>
       <button class="btn ghost" data-act="undo" data-d="${e.d}">Вернуть в работу</button></div>
-      ${(() => { const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : null; const f = sk ? testFields(sk) : []; return f.length ? testCard(f) : ''; })()}`;
+      ${(() => { const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : null; const f = sk ? testFields(sk, e.type === 'gym') : []; return f.length ? testCard(f) : ''; })()}`;
   }
 
   // ---------- таймер ----------
@@ -373,7 +385,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-21';
+  const VERSION = '2026-12-21.2';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;

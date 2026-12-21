@@ -65,6 +65,11 @@ p{margin:6px 0}
 .cues ul{margin:0;padding-left:18px}
 .card.open .cues{display:block}
 .why{margin:8px 0 0;color:var(--muted);font-size:14px}
+.tin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px 12px;border-top:1px dashed var(--line);font-size:14px}
+.tin label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.tin input{width:64px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:center;font-size:16px;font-weight:650}
+.tin .btn.sm{min-height:40px;padding:0 14px;margin-left:auto}
+.tin .tu{flex-basis:100%;font-size:12.5px;color:var(--muted)}
 .card:not(.open) .pose .nm::after{content:" ›";color:var(--far);font-weight:400}
 .card.done .nm{text-decoration:line-through;text-decoration-color:var(--far)}
 .card.done .fig{opacity:.45}
