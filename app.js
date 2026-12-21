@@ -373,7 +373,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-20';
+  const VERSION = '2026-12-21';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;

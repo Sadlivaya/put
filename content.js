@@ -117,7 +117,7 @@ window.C = (function () {
     { id: 'fold', name: 'Складка стоя: пальцы до пола', unit: 'см, босиком; 0 — пальцы в пол, −5 — ладони в пол' },
     { id: 'plank', name: 'Планка на предплечьях', unit: 'с' },
     { id: 'lstand', name: 'Г-стойка у стены', unit: 'с' },
-    { id: 'berezka', name: 'Берёзка', unit: 'с' },
+    { id: 'berezka', name: 'Берёзка', unit: 'секунд ровно, без давления в шее; до 120' },
   ];
   const BODY = [
     { id: 'waist', name: 'Талия', unit: 'см' }, { id: 'hips', name: 'Ягодицы', unit: 'см' },
