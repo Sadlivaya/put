@@ -117,17 +117,11 @@
   }
 
   // ---------- замер внутри растяжки ----------
-  // какие поля теста сейчас нужны: старт, раз в 28 дней, и недостающие в течение 10 дней после замера
+  // у каждого поля теста свой срок: ещё не мерили, прошло 28 дней или записано сегодня (можно поправить)
+  const testHist = f => S.tests.filter(x => x.v[f] != null).map(x => ({ d: x.d, v: x.v[f] }));
   function testDue(group) {
-    if (!group || !group.length) return [];
     const t = today();
-    if (!S.tests.length) return group;
-    const last = S.tests[S.tests.length - 1];
-    if (diff(last.d, t) >= 28) return group;
-    if (diff(last.d, t) > 10) return [];
-    const merged = Object.assign({}, ...S.tests.filter(x => diff(x.d, last.d) <= 10).map(x => x.v));
-    const todayRec = S.tests.find(x => x.d === t);
-    return group.filter(f => merged[f] == null || (todayRec && todayRec.v[f] != null));
+    return (group || []).filter(f => { const l = testHist(f).pop(); return !l || l.d === t || diff(l.d, t) >= 28; });
   }
   const TEST_AT = () => window.C.TEST_AT || {};
   function testFields(sk, gym) {
@@ -145,7 +139,7 @@
     const todayRec = S.tests.find(x => x.d === today());
     const F = window.C.TESTS.filter(f => fields.includes(f.id));
     const saved = todayRec && F.every(f => todayRec.v[f.id] != null);
-    const isStart = !S.tests.length || diff(S.tests[0].d, today()) <= 10;
+    const isStart = F.every(f => testHist(f.id).every(x => x.d === today()));
     return `<div class="card" style="padding:14px"><h3>Замер · ${isStart ? 'старт-тест' : 'раз в месяц'}</h3>
       <p class="small muted">Пока тело тёплое — пара минут. Пустое можно пропустить. Мерить рулеткой; нет её — положить рядом телефон как линейку (~15 см). Фото — зум 1×, не 0,5×.</p>
       <div class="form" style="margin-top:8px">${F.map(f => `<label><span>${esc(f.name)}<small>${esc(f.unit)}</small></span><input inputmode="decimal" data-tf="${f.id}" value="${todayRec && todayRec.v[f.id] != null ? esc(String(todayRec.v[f.id]).replace('.', ',')) : ''}"></label>`).join('')}</div>
@@ -204,7 +198,7 @@
     if (e.note) lines.push(`Заметка: ${e.note}`);
     const rec = (list, fields, title) => {
       const r = list.find(x => x.d === e.d); if (!r) return;
-      lines.push(`${title}: ` + fields.filter(f => r.v[f.id] != null).map(f => `${f.name.toLowerCase()} ${num(r.v[f.id])} ${f.unit.split(/[ ,]/)[0]}`).join(' · '));
+      lines.push(`${title}: ` + fields.filter(f => r.v[f.id] != null).map(f => `${f.name.toLowerCase()} ${num(r.v[f.id])} ${f.unit.split(/[ ,:]/)[0]}`).join(' · '));
     };
     rec(S.tests, window.C.TESTS, 'Тест');
     rec(S.body, window.C.BODY, 'Замеры');
@@ -385,7 +379,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-22';
+  const VERSION = '2026-12-30';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;
@@ -397,7 +391,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
   setTimeout(checkUpdate, 1500);
 
-  window.App = { VERSION, S: () => S, setS: x => { S = x; save(); }, save, render, toast, sheet, copyText, esc, today, addDays, diff, fmtD, fmtLong, num, toNum, weekStart, weekCount, doseText, b64enc, DEF, COUNTED, setTab: t => { tab = t; render(false); } };
+  window.App = { VERSION, testHist, S: () => S, setS: x => { S = x; save(); }, save, render, toast, sheet, copyText, esc, today, addDays, diff, fmtD, fmtLong, num, toNum, weekStart, weekCount, doseText, b64enc, DEF, COUNTED, setTab: t => { tab = t; render(false); } };
 
   load(); importHash();
   document.addEventListener('DOMContentLoaded', () => render(false));

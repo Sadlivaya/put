@@ -85,6 +85,14 @@
     return `<div class="tbl"><table><tr><th></th>${cols.map(c => `<th>${A.fmtD(c.d)}</th>`).join('')}</tr>
       ${fields.map(f => `<tr><td>${esc(f.name)}<div class="tiny muted">${esc(f.unit)}</div></td>${cols.map(c => `<td>${A.num(c.v[f.id])}</td>`).join('')}</tr>`).join('')}</table></div>`;
   }
+  // тесты: по каждой позе старт и последняя цифра; нажать на цифру — исправить или удалить
+  function testTable() {
+    const cell = (f, x) => x ? `<button class="val" data-act="fixTest" data-d="${x.d}" data-f="${f.id}">${A.num(x.v)}</button><div class="tiny muted">${A.fmtD(x.d)}</div>` : '<span class="muted">—</span>';
+    return `<div class="tbl"><table><tr><th></th><th>старт</th><th>сейчас</th></tr>${TESTS.map(f => { const hs = A.testHist(f.id); return `<tr><td>${esc(f.name)}<div class="tiny muted">${esc(f.unit.split(/[ ,:;]/)[0])}</div></td><td>${cell(f, hs[0])}</td><td>${cell(f, hs.length > 1 ? hs[hs.length - 1] : null)}</td></tr>`; }).join('')}</table></div>
+      <p class="tiny muted">Ошибка в цифре — нажми на неё.</p>`;
+  }
+  const nextTest = () => TESTS.map(f => A.testHist(f.id).pop()).filter(Boolean).map(x => A.addDays(x.d, 28)).sort()[0];
+
   function renderProgress() {
     const s = S(), t = A.today(), wk = A.weekStart(t);
     let h = `<header class="head"><h1>Прогресс</h1><div class="sub">Первые 8 недель главное число — занятия в неделю.</div></header>`;
@@ -96,8 +104,8 @@
       <div class="cal">${Array.from({ length: 28 }, (_, i) => { const d = A.addDays(wk, i - 21), e = s.log.find(x => x.d === d); const c = e ? { gym: 'g', home: 'h', min: 'm' }[e.type] || '' : ''; return `<i class="${c} ${d === t ? 't' : ''}">${+d.slice(8)}</i>`; }).join('')}</div>
       <div class="legend"><span><i style="background:var(--ink)"></i>зал</span><span><i style="background:#6d665f"></i>дом</span><span><i style="background:var(--far)"></i>минимум</span></div></div></section>`;
     // тесты
-    h += `<section id="sec-tests"><h2>Тесты гибкости</h2><p class="small muted">Раз в 4 недели, после силовой, на тёплое тело. ${s.tests.length ? 'Следующий — ' + A.fmtD(A.addDays(s.tests[s.tests.length - 1].d, 28)) : 'Первый — на этой неделе'}.</p>
-      ${records(s.tests, TESTS, 'Пока пусто — запиши старт-тест.')}<button class="btn ghost" data-act="form" data-f="tests">Записать тест</button></section>`;
+    h += `<section id="sec-tests"><h2>Тесты гибкости</h2><p class="small muted">Раз в 4 недели, после силовой, на тёплое тело. ${s.tests.length ? 'Следующий — ' + A.fmtD(nextTest()) : 'Первый — на этой неделе'}.</p>
+      ${s.tests.length ? testTable() : '<p class="small muted">Пока пусто — запиши старт-тест.</p>'}<button class="btn ghost" data-act="form" data-f="tests">Записать тест</button></section>`;
     // силовая
     const ms = Object.keys(MACHINES).map(m => ({ m, h: s.log.filter(e => e.w && e.w[m] && e.w[m].w != null && !e.w[m].skip).map(e => ({ d: e.d, w: e.w[m].w })) })).filter(x => x.h.length);
     h += `<section><h2>Силовая</h2>${ms.length ? `<div class="tbl"><table><tr><th>Тренажёр</th><th>старт</th><th>сейчас</th><th></th></tr>${ms.map(x => `<tr><td>${esc(MACHINES[x.m].name)}</td><td>${A.num(x.h[0].w)}</td><td><b>${A.num(x.h[x.h.length - 1].w)}</b></td><td>${spark(x.h.map(y => y.w))}</td></tr>`).join('')}</table></div>` : '<p class="small muted">Появится после первой записанной силовой.</p>'}</section>`;
@@ -182,6 +190,18 @@
         const list = b.dataset.f === 'tests' ? s.tests : s.body, t = A.today();
         const ex = list.find(x => x.d === t); if (ex) Object.assign(ex.v, v); else list.push({ d: t, v });
         A.save(); A.sheet(); A.render(); A.toast('Записано'); break;
+      }
+      case 'fixTest': {
+        const f = TESTS.find(x => x.id === b.dataset.f), rec = s.tests.find(x => x.d === b.dataset.d), at = `data-d="${b.dataset.d}" data-f="${b.dataset.f}"`;
+        A.sheet(`<h3>${esc(f.name)} · ${A.fmtD(rec.d)}</h3><div class="form" style="margin-top:12px"><label><span>Цифра<small>${esc(f.unit)}</small></span><input id="fixV" inputmode="decimal" value="${esc(String(rec.v[f.id]).replace('.', ','))}"></label></div>
+          <button class="btn" data-act="fixSave" ${at}>Исправить</button><button class="btn ghost" data-act="fixDel" ${at}>Удалить и измерить заново</button><button class="btn ghost" data-act="sheetClose">Отмена</button>`); break;
+      }
+      case 'fixSave': case 'fixDel': {
+        const rec = s.tests.find(x => x.d === b.dataset.d), n = a === 'fixSave' ? A.toNum(document.getElementById('fixV').value) : null;
+        if (a === 'fixSave' && n == null) { A.toast('Впиши цифру'); break; }
+        if (n != null) rec.v[b.dataset.f] = n; else delete rec.v[b.dataset.f];
+        if (!Object.keys(rec.v).length) s.tests = s.tests.filter(x => x !== rec);
+        A.save(); A.sheet(); A.render(); A.toast(n != null ? 'Исправлено' : 'Удалено — строка «Замер» снова появится в упражнении'); break;
       }
       case 'shotDone': { const g = b.dataset.g, arr = s.shots[g] = s.shots[g] || []; if (arr[arr.length - 1] !== A.today()) arr.push(A.today()); A.save(); A.render(); A.toast('Отмечено'); break; }
       case 'photo': A.sheet(`<img src="${b.src}" alt="" style="width:100%;border-radius:12px"><button class="btn ghost" data-act="photoDel" data-id="${b.dataset.id}">Удалить это фото</button><button class="btn" data-act="sheetClose">Закрыть</button>`); break;
