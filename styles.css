@@ -177,6 +177,9 @@ details summary{font-weight:650;cursor:pointer;min-height:28px}
 .timer .fig .nr,.timer .fig .hd{stroke:#f4f1ec}
 .timer .fig .hd{fill:#f4f1ec}
 .timer .fig .fr{stroke:#6f6861}
+.timer .fig .nb{stroke:#e0855f}
+.timer .fig .hb{fill:#e0855f}
+.timer .fig .fb{stroke:#8a5340}
 .timer .fig .fl,.timer .fig .wl{stroke:#3a3531}
 .timer .fig .bx,.timer .fig .pd,.timer .fig .mt{fill:#2a2622}
 .timer .lbl{font-size:18px;opacity:.85;margin-top:6px}
@@ -205,6 +208,9 @@ details summary{font-weight:650;cursor:pointer;min-height:28px}
 .fig .nr{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
 .fig .fr{fill:none;stroke:var(--far);stroke-linecap:round;stroke-linejoin:round}
 .fig .hd{fill:var(--ink)}
+.fig .nb{fill:none;stroke:var(--acc);stroke-linecap:round;stroke-linejoin:round}
+.fig .fb{fill:none;stroke:#d8ab9a;stroke-linecap:round;stroke-linejoin:round}
+.fig .hb{fill:var(--acc)}
 .fig .fl{stroke:#d8d1c8;stroke-width:1}
 .fig .wl{stroke:#cfc7bc;stroke-width:2.2}
 .fig .bx{fill:#e6e0d7}

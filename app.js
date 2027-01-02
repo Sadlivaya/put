@@ -68,7 +68,8 @@
     if (!S.draft || S.draft.d !== today()) { S.draft = newDraft(suggestType()); save(); }
     return S.draft;
   }
-  const stretchKey = dr => dr.type === 'gym' ? dr.st : dr.type === 'home' ? 'D' : dr.type === 'min' ? 'M' : null;
+  // какая растяжка у занятия: А/Б после зала, дома обычная (D) или парная (V), минимум
+  const stretchKey = x => x.type === 'gym' ? x.st : x.type === 'home' ? (x.hv || 'D') : x.type === 'min' ? 'M' : null;
 
   function lastW(mid) {
     for (let i = S.log.length - 1; i >= 0; i--) { const w = S.log[i].w && S.log[i].w[mid]; if (w && w.w != null) return { ...w, d: S.log[i].d }; }
@@ -175,10 +176,10 @@
         <p class="tiny muted">Все подходы по 15 легко → в следующий раз +2,5. Тяжело → держать вес.</p></section>`;
     }
     const sk = stretchKey(dr), ses = SESSIONS[sk];
-    html += `<section class="block"><div class="bh"><h2>${ses.title}</h2>${dr.type === 'gym' ? `<button class="swap" data-act="swapA">сменить на ${dr.st === 'A' ? 'Б' : 'А'}</button>` : ''}</div><p class="meta">${ses.sub} · ${ses.min} мин · ${ses.depth}</p>
+    html += `<section class="block"><div class="bh"><h2>${ses.title}</h2>${dr.type === 'gym' ? `<button class="swap" data-act="swapA">сменить на ${dr.st === 'A' ? 'Б' : 'А'}</button>` : dr.type === 'home' ? `<button class="swap" data-act="swapH">${sk === 'V' ? 'сменить на обычное' : 'сменить на парное'}</button>` : ''}</div><p class="meta">${ses.sub} · ${ses.min} мин · ${ses.depth}</p>
       ${sessionItems(sk).map((it, i) => poseCard(it, `${sk}:${i}`, dr.done[`${sk}:${i}`])).join('')}</section>`;
-    const total = (dr.type === 'gym' ? 2 : 0) + ses.items.length, cnt = Object.values(dr.done).filter(Boolean).length;
-    html += `<button class="btn" data-act="finish">Завершить · ${Math.min(cnt, total)} из ${total}</button>
+    const keys = (dr.type === 'gym' ? ['W:0', 'P:0'] : []).concat(ses.items.map((_, i) => `${sk}:${i}`));
+    html += `<button class="btn" data-act="finish">Завершить · ${keys.filter(k => dr.done[k]).length} из ${keys.length}</button>
       <p class="tiny muted" style="text-align:center;margin-top:8px">Тянет в мышце — норм. Боль в суставе, прострел, щемит поясница — стоп и ступень ниже.</p>`;
     return html;
   }
@@ -190,7 +191,7 @@
       lines.push(`${STRENGTH[e.s].title}: ` + (ws.map(([m, v]) => { const n = (v.sets || []).filter(Boolean).length; return `${MACHINES[m].name} ${num(v.w)} кг${n ? ' ' + n + '×' + (v.reps || 15) : ''}${v.feel ? ' (' + v.feel + ')' : ''}`; }).join(' · ') || '—'));
     }
     if (e.plank) lines.push('Планка + вакуум ✓');
-    const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : 'M';
+    const sk = stretchKey(e);
     if (sk && e.items && e.items.length) {
       const items = (e.items || []);
       lines.push(`${SESSIONS[sk].title}: ${items.filter(x => x.ok).length}/${items.length} — ${items.map(x => x.ok ? x.n : `~~${x.n}~~`).join(', ')}`);
@@ -211,7 +212,7 @@
       <pre class="small" style="white-space:pre-wrap;font-family:var(--sans);margin:10px 0 0">${esc(summary(e))}</pre>
       <button class="btn" data-act="copy" data-d="${e.d}">Скопировать для журнала</button>
       <button class="btn ghost" data-act="undo" data-d="${e.d}">Вернуть в работу</button></div>
-      ${(() => { const sk = e.type === 'gym' ? e.st : e.type === 'home' ? 'D' : null; const f = sk ? testFields(sk, e.type === 'gym') : []; return f.length ? testCard(f) : ''; })()}`;
+      ${(() => { const sk = e.type === 'min' ? null : stretchKey(e); const f = sk ? testFields(sk, e.type === 'gym') : []; return f.length ? testCard(f) : ''; })()}`;
   }
 
   // ---------- таймер ----------
@@ -308,7 +309,7 @@
   function saveLog() {
     const dr = draft(), sk = stretchKey(dr);
     const items = sessionItems(sk).map((it, i) => ({ n: it.name.toLowerCase(), ok: !!dr.done[`${sk}:${i}`] }));
-    const e = { d: dr.d, type: dr.type, s: dr.type === 'gym' ? dr.s : null, st: dr.type === 'gym' ? dr.st : null, min: toNum($('#fMin').value), note: $('#fNote').value.trim(), w: dr.type === 'gym' ? dr.w : {}, plank: !!dr.done['P:0'], items, done: { ...dr.done }, extra: dr.extra || [], steps: { ...S.paths } };
+    const e = { d: dr.d, type: dr.type, s: dr.type === 'gym' ? dr.s : null, st: dr.type === 'gym' ? dr.st : null, hv: dr.type === 'home' ? sk : null, min: toNum($('#fMin').value), note: $('#fNote').value.trim(), w: dr.type === 'gym' ? dr.w : {}, plank: !!dr.done['P:0'], items, done: { ...dr.done }, extra: dr.extra || [], steps: { ...S.paths } };
     S.log = S.log.filter(x => x.d !== e.d); S.log.push(e); S.log.sort((a, b) => a.d < b.d ? -1 : 1);
     S.draft = null; save(); sheet(); render(false);
     toast(weekCount() >= 5 ? 'Неделя выполнена ✓' : `Записано · неделя ${weekCount()} из 5`);
@@ -322,6 +323,7 @@
     switch (a) {
       case 'type': draft().type = b.dataset.t; save(); render(); break;
       case 'swapS': dr.s = dr.s === '1' ? '2' : '1'; dr.extra = []; save(); render(); break;
+      case 'swapH': dr.hv = dr.hv === 'V' ? 'D' : 'V'; save(); render(); break;
       case 'swapA': dr.st = dr.st === 'A' ? 'B' : 'A'; save(); render(); break;
       case 'check': dr.done[b.dataset.k] = !dr.done[b.dataset.k]; touch(dr); save(); render(); ev.stopPropagation(); break;
       case 'open': if (!ev.target.closest('.acts')) b.closest('.card').classList.toggle('open'); break;
@@ -345,7 +347,7 @@
       case 'saveLog': saveLog(); break;
       case 'sheetClose': sheet(); break;
       case 'copy': copyText(summary(S.log.find(e => e.d === b.dataset.d))); break;
-      case 'undo': { const e = S.log.find(x => x.d === b.dataset.d); S.log = S.log.filter(x => x !== e); S.draft = { d: e.d, type: e.type, s: e.s || '1', st: e.st || 'A', done: { ...(e.done || {}) }, w: e.w || {}, extra: e.extra || [], t0: null }; save(); render(); break; }
+      case 'undo': { const e = S.log.find(x => x.d === b.dataset.d); S.log = S.log.filter(x => x !== e); S.draft = { d: e.d, type: e.type, s: e.s || '1', st: e.st || 'A', hv: e.hv || 'D', done: { ...(e.done || {}) }, w: e.w || {}, extra: e.extra || [], t0: null }; save(); render(); break; }
       case 'goto': tab = b.dataset.to; render(false); if (b.dataset.sec) setTimeout(() => { const el = document.getElementById('sec-' + b.dataset.sec); el && el.scrollIntoView({ behavior: 'smooth' }); }, 50); break;
       default: window.V && window.V.act(a, b, ev);
     }
@@ -379,7 +381,7 @@
   }
 
   // ---------- обновления: сайт сам перезагружается, когда вышла новая версия ----------
-  const VERSION = '2026-12-30';
+  const VERSION = '2027-01-02';
   function checkUpdate() {
     fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
       if (!j || !j.v || j.v === VERSION || T) return;

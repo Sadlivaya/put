@@ -101,13 +101,42 @@
     let svg = '';
     if (d.mat) svg += `<rect class="mt" x="${d.mat[0]}" y="${d.mat[1]}" width="${d.mat[2]}" height="${d.mat[3]}" rx="4"/>`;
     if (d.floor) svg += `<line class="fl" x1="4" x2="116" y1="${FLOOR}" y2="${FLOOR}"/>`;
-    (d.segs || []).forEach(([pts, w, far]) => { svg += line(pts, w, far ? 'fr' : 'nr'); });
-    (d.heads || []).forEach(([x, y, r]) => { svg += `<circle class="hd" cx="${x}" cy="${y}" r="${r}"/>`; });
+    const cls = { b: 'nb', c: 'fb' };
+    (d.segs || []).forEach(([pts, w, far]) => { svg += line(pts, w, cls[far] || (far ? 'fr' : 'nr')); });
+    (d.heads || []).forEach(([x, y, r, who]) => { svg += `<circle class="${who ? 'hb' : 'hd'}" cx="${x}" cy="${y}" r="${r}"/>`; });
+    return svg;
+  }
+
+  // Двое: у каждого свой скелет, dx — сдвиг, mirror — лицом влево. Второй в списке — цветной
+  function renderPair(d) {
+    const people = d.pair.map((q, i) => {
+      const b = build(q), at = v => [(q.mirror ? -v[0] : v[0]) + (q.dx || 0), v[1]];
+      return { tint: i === 1, st: strokes(q, b).map(x => ({ ...x, pts: x.pts.map(at) })), head: at(b.head) };
+    });
+    let minX = Infinity, maxX = -Infinity, maxY = 1;
+    const grow = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); maxY = Math.max(maxY, y + r); };
+    people.forEach(h => { h.st.forEach(x => x.pts.forEach(v => grow(v[0], v[1], x.w / 2))); grow(h.head[0], h.head[1], L.head); });
+    const pad = 4, s = Math.min(1.15, (VW - 2 * pad) / (maxX - minX), (FLOOR - pad) / maxY), cx = (minX + maxX) / 2;
+    const T = v => [VW / 2 + (v[0] - cx) * s, FLOOR - v[1] * s];
+    let svg = `<line class="fl" x1="4" x2="116" y1="${FLOOR}" y2="${FLOOR}"/>`;
+    people.forEach(h => {
+      h.st.forEach(x => { svg += line(x.pts.map(T), x.w * s, h.tint ? (x.far ? 'fb' : 'nb') : (x.far ? 'fr' : 'nr')); });
+      const H = T(h.head);
+      svg += `<circle class="${h.tint ? 'hb' : 'hd'}" cx="${f1(H[0])}" cy="${f1(H[1])}" r="${f1(L.head * s)}"/>`;
+    });
     return svg;
   }
 
   // ---------- Позы ----------
   const KNEEL = { l1: { to: [-22, 3], s: 1, f: 180 }, l2: { to: [-21, 3.3], s: 1, f: 180 } };
+  const twin = segs => segs.map(([pts, w, far]) => [pts.map(([x, y]) => [120 - x, y]), w, far ? 'c' : 'b']);
+  const two = q => [{ ...q }, { ...q, dx: -q.dx, mirror: true }];
+  const TREE = [
+    [[[38, 26], [28, 16], [31, 4]], 5.5], [[[46, 23], [46, 49]], 13], [[[39, 26], [53, 26]], 6.5], [[[41, 52], [51, 52]], 9],
+    [[[51, 53], [51, 91]], 7.5], [[[41, 53], [25, 64]], 7.5], [[[25, 64], [46, 75]], 6], [[[53, 27], [61, 37], [69, 44]], 5.5]];
+  const LIE = [
+    [[[40, 24], [40, 52]], 13], [[[33, 27], [47, 27]], 6.5], [[[33, 27], [29, 42], [27, 56]], 5.5], [[[47, 27], [54, 41], [59, 55]], 5.5],
+    [[[36, 54], [44, 54]], 9], [[[36, 55], [34, 74]], 8], [[[34, 74], [33, 91]], 6.5], [[[44, 55], [46, 74]], 8], [[[46, 74], [47, 91]], 6.5]];
   const PRONE_LEGS = { l1: [184, 182, 180], l2: [183, 181, 180] };
   const P = {
     stand: { p: [0, 48], a1: [266, 274], a2: [274, 266], l1: { to: [1.5, 3.2], f: 0 }, l2: { to: [-1.5, 3.4], f: 0 } },
@@ -141,7 +170,7 @@
     dolphin: { p: [2, 42], t: -53, h: -30, a1: { to: [33, 2.6] }, a2: { to: [32, 3] }, l1: { to: [-22, 3.5], s: 1, f: -8 }, l2: { to: [-21, 3.8], s: 1, f: -8 } },
     plank: { p: [0, 15.5], t: 5, a1: { to: [40, 2.6] }, a2: { to: [39, 3] }, l1: { to: [-43.5, 8], f: 280 }, l2: { to: [-43, 8.3], f: 280 } },
     hollow: { p: [0, 5.5], t: 180, k: -22, h: -12, a1: [168, 168], a2: [170, 170], l1: [14, 14, 14], l2: [16, 16, 16] },
-    l_stand: { p: [0, 60], t: 270, h: -20, a1: [270, 270], a2: [271, 271], l1: [0, 0, 90], l2: [1.5, 1.5, 90], wall: 48.5, wallH: 90 },
+    l_stand: { p: [0, 60], t: 270, h: -20, a1: [270, 270], a2: [271, 271], l1: [0, 0, 270], l2: [1.5, 1.5, 270], wall: 48.5, wallH: 90 },
     wall_hs: { p: [5, 60], t: 263, h: -10, a1: { to: [0, 3] }, a2: { to: [-1, 3.3] }, l1: [85, 85, 80], l2: [86, 86, 82], wall: 15, wallH: 120 },
     split_hs: { p: [5, 60], t: 263, h: -10, a1: { to: [0, 3] }, a2: { to: [-1, 3.3] }, l1: [85, 85, 80], l2: [128, 128, 128], wall: 15, wallH: 120 },
     pincha_wall: { p: [6, 46], t: 254, k: 10, h: 45, a1: { to: [12, 3], s: -1 }, a2: { to: [11, 3.3], s: -1 }, l1: [81, 81, 81], l2: [82, 82, 82], wall: 17, wallH: 105 },
@@ -152,6 +181,23 @@
     berezka: { p: [1, 38], t: 268, h: -88, a1: [-38, 104], a2: [-36, 106], l1: [90, 90, 90], l2: [91, 91, 91] },
     berezka_split: { p: [1, 38], t: 268, h: -88, a1: [-38, 104], a2: [-36, 106], l1: [62, 62, 62], l2: [118, 118, 118] },
     fold: { p: [-5, 47], t: 302, k: -12, h: -20, a1: { to: [17, 2.6] }, a2: { to: [16, 3] }, l1: { to: [0, 3.2], f: 0 }, l2: { to: [-1, 3.4], f: 0 } },
+
+    // Вдвоём: тёмный — нижний, цветной — верхний
+    pair_back: { pair: two({ p: [0, 7], dx: 6, a1: { to: [19, 12] }, a2: { to: [18, 12.5] }, l1: [-6, 186, 0], l2: [-4, 184, 0] }) },
+    pair_chair: { pair: [
+      { p: [0, 6.5], dx: 6, t: 38, k: -30, h: -15, a1: { to: [44, 2.6] }, a2: { to: [43, 3] }, l1: [-2, -2, 75], l2: [-1, -1, 75] },
+      { p: [0, 7], dx: -6, mirror: true, t: 130, k: 18, h: 15, a1: [150, 160], a2: [153, 163], l1: { to: [30, 3], s: 1, f: 0 }, l2: { to: [29, 3.3], s: 1, f: 0 } }] },
+    pair_lift: { pair: two({ p: [0, 28], dx: 6, a1: [245, 10], a2: [247, 12], l1: { to: [19, 3], s: 1, f: 0 }, l2: { to: [18, 3.3], s: 1, f: 0 } }) },
+    pair_boat: { pair: two({ p: [0, 6.5], dx: -22, t: 102, k: -8, h: -5, a1: { to: [22, 29] }, a2: { to: [21, 29.5] }, l1: { to: [20.5, 46.4], s: 1, f: 88 }, l2: { to: [20, 46.7], s: 1, f: 88 } }) },
+    pair_dog: { pair: [
+      { p: [0, 45], t: -48, h: -20, a1: { to: [36, 2.6] }, a2: { to: [35, 3] }, l1: { to: [-17, 3.5], s: 1, f: -8 }, l2: { to: [-16, 3.8], s: 1, f: -8 } },
+      { p: [0, 60], dx: 51, mirror: true, t: 270, h: -20, a1: [270, 270], a2: [271, 271], l1: { to: [44.3, 53], s: 1, f: -80 }, l2: { to: [43.8, 53.4], s: 1, f: -80 } }] },
+    pair_plane: { pair: [
+      { p: [0, 5.5], t: 180, a1: [92, 92], a2: [90, 90], l1: [88, 90, 180], l2: [86, 89, 180] },
+      { p: [0, 58.5], dx: 2, mirror: true, t: 0, k: 14, h: -5, a1: { to: [28, 35.5] }, a2: { to: [27, 35.8] }, l1: [178, 176, 176], l2: [176, 174, 176] }] },
+    pair_mirror: { pair: two({ p: [0, 48], dx: -30, t: 84, k: -4, a1: [55, 110], a2: [150, 70], l1: { to: [1, 3.2], f: 0 }, l2: [215, 120, 110] }) },
+    pair_trees: { raw: true, floor: true, heads: [[46, 13, 5.6], [74, 13, 5.6, 'b']], segs: [...TREE, ...twin(TREE)] },
+    pair_rest: { raw: true, mat: [16, 3, 88, 94], heads: [[40, 15, 5.6], [80, 15, 5.6, 'b']], segs: [...LIE, ...twin(LIE)] },
 
     // Вид спереди / сверху — координаты SVG напрямую
     butterfly: { raw: true, floor: true, heads: [[60, 22, 5.6]], segs: [
@@ -179,7 +225,7 @@
   function svg(id, cls) {
     const d = P[id];
     if (!d) return '';
-    const body = d.raw ? renderRaw(d) : renderFK(d);
+    const body = d.raw ? renderRaw(d) : d.pair ? renderPair(d) : renderFK(d);
     return `<svg class="fig ${cls || ''}" viewBox="0 0 ${VW} ${VH}" role="img" aria-hidden="true">${body}</svg>`;
   }
 
